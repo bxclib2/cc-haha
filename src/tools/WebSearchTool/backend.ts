@@ -45,6 +45,27 @@ export function isLikelyClaudeModel(model: string | undefined): boolean {
   return /(^|[/:._-])claude([/:._-]|$)/.test(model.toLowerCase())
 }
 
+/**
+ * Check if the current API endpoint is served by a third-party provider
+ * that speaks the Anthropic Messages API protocol. These providers often
+ * support the web_search_20250305 server tool just like first-party Anthropic.
+ *
+ * Returns true when ANTHROPIC_BASE_URL is set to a non-Anthropic host.
+ */
+export function isThirdPartyAnthropicCompatibleEndpoint(): boolean {
+  const baseUrl = process.env.ANTHROPIC_BASE_URL
+  if (!baseUrl) {
+    return false
+  }
+  try {
+    const host = new URL(baseUrl).host
+    const allowedHosts = ['api.anthropic.com', 'api-staging.anthropic.com']
+    return !allowedHosts.includes(host)
+  } catch {
+    return false
+  }
+}
+
 export function getConfiguredWebSearchSettings(
   settings: Pick<SettingsJson, 'webSearch'> = getSettings_DEPRECATED(),
 ): WebSearchSettings {
@@ -177,7 +198,13 @@ export function makeWebSearchUnavailableOutput(
 
 function canUseAnthropicNativeWebSearch(model: string | undefined): boolean {
   const key = normalizeModelKey(model)
-  return isLikelyClaudeModel(model) && (!key || !unsupportedNativeModels.has(key))
+  if (!key || unsupportedNativeModels.has(key)) {
+    return false
+  }
+  // First-party Anthropic models or third-party Anthropic-compatible endpoints
+  // (e.g. DeepSeek, Kimi, Zhipu GLM) both support the web_search_20250305
+  // server tool schema. Allow the attempt; failures fall back gracefully.
+  return isLikelyClaudeModel(model) || isThirdPartyAnthropicCompatibleEndpoint()
 }
 
 function normalizeModelKey(model: string | undefined): string | null {
