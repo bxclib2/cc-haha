@@ -223,7 +223,7 @@ jobs:
         with:
           name: Claude-Code-Haha-v${{ steps.version.outputs.version }}-${{ matrix.artifact_name }}
           path: ${{ steps.collect.outputs.staging_dir }}
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: warn
 
   # ── 构建完成汇总 ────────────────────────────────────────────
